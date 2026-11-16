@@ -1,21 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-    Hlavni konfigurace PHPUnit pro projekt Pes.
+    Hlavni konfigurace PHPUnit pro projekt Pes (vetve split).
     Spousteni: composer test  (vsechny testsuity)
-               composer test:core, test:router, test:database, ... (jednotliva testsuita)
-               vendor/bin/phpunit (autodetekce phpunit.xml.dist)
+               composer test:core, test:router, test:database, test:model, ...
+               vendor/bin/phpunit (autodetekce phpunit.xml / phpunit.xml.dist)
     Struktura: tests / <balicek> / <namespace> / *Test.php
     Lokalni prepis: zkopirovat phpunit.xml.dist na phpunit.xml (je v .gitignore).
+    Cursor/IDE: pracovni koren musi byt Pes na vetvi split (ne master se starsim stromem).
 -->
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
          backupGlobals="false"
-         backupStaticAttributes="false"
-         convertErrorsToExceptions="true"
-         convertNoticesToExceptions="true"
-         convertWarningsToExceptions="true"
          processIsolation="false"
          stopOnFailure="false"
          cacheDirectory="tests">
