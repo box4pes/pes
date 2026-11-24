@@ -70,9 +70,10 @@ class SessionStatusHandler implements SessionStatusHandlerInterface {
      *  - lifetime = 0 - tedy životnost do konce session
      *  - path = parametr session.cookie_path ze souboru php.ini - ini_get('session.cookie_path')
      *  - domain = parametr session.cookie_domain ze souboru php.ini - ini_get('session.cookie_domain')
-     *  - secure = TRUE, pokud protokol je HTTPS, jinak je FALSE
+     *  - secure = TRUE, pokud je požadavek přes HTTPS (hodnota off se nepočítá), jinak FALSE
      *  - httponly = TRUE
-     *  - samesite = 'lax'</p>
+     *  - samesite = 'Lax' — atribut se opravdu posílá v Set-Cookie
+     *  - na HTTPS dostane jméno cookie příponu _sec, aby se nesešlo se stejnojmennou cookie založenou na HTTP</p>
      *
      * <p><b>Nastavení parametrů sesion</b></p>
      * <p>Třída vždy použije vlastní nastavení session.cookie_lifetime, session.use_cookies, session.use_only_cookies, nepoužívá nastavení zadané v souboru php.ini</p>
@@ -87,8 +88,8 @@ class SessionStatusHandler implements SessionStatusHandlerInterface {
      * @param bool $fingerprintBasedAutodestuction Session budoe automaticky smazána při změně prohlížeče nebo IP adresy, pokud byla tvazba nastavena. Session bude nastartována jako nová, výchozí hodnota je TRUE.
      * @param bool $lockToUserAgent Platnost session je vázána na klientskou aplikaci (prohlížeč), pro kterou byla session nastartována, výchozí hodnota je true
      * @param bool $lockToIp Platnost session dat je vázána na IP adresu klienta, lze použít jen v prostředí se stabilními IP adresami, výchozí hodnota je false
-     * @param array $sessionCookieParams Pole parametrů cookie používané pro předávání identifikátoru session. Lze zadat pouze ty parametry, které mění default hodnoty. Přípustné klíče pole jsou?
-     *              'lifetime', 'path', 'domain', 'secure', 'httponly'. Default hodnoty jsou popsány výše.
+     * @param array $sessionCookieParams Pole parametrů cookie používané pro předávání identifikátoru session. Lze zadat pouze ty parametry, které mění default hodnoty. Přípustné klíče pole jsou
+     *              'lifetime', 'path', 'domain', 'secure', 'httponly', 'samesite'. Default hodnoty jsou popsány výše.
      * @param integer $sessionIdDurability Průměrný počet použití session dat bez regenerování identifikátoru session
      * @param boolean $manualStartStop Je vyžadováno spuštění a zastavení session voláním metod sessionStart() a sessionFinish(), defaultně false.
      * @param boolean $closeOnShutdown Defaultní hodnota je true. Pokud je true, je funkce session_write_close() zaregistrována jako shutdown funkce (register_shutdown_function()). 
@@ -124,10 +125,15 @@ class SessionStatusHandler implements SessionStatusHandlerInterface {
             'lifetime' => 0,
             'path'     => ini_get('session.cookie_path'),
             'domain'   => ini_get('session.cookie_domain'),
-            'secure'   => isset($_SERVER['HTTPS']),
+            'secure'   => self::requestIsHttps(),
             'httponly' => true,
-            'samesite' => 'lax',
+            'samesite' => 'Lax',
         ];
+        $this->sessionCookieParams['secure'] = (bool) $this->sessionCookieParams['secure'];
+        $this->sessionCookieParams['httponly'] = (bool) $this->sessionCookieParams['httponly'];
+        // HTTPS cookie je jiné jméno než HTTP cookie. Prohlížeč je jinak drží obě (liší se jen Secure)
+        // a na HTTPS pošle obě; PHP z hlavičky Cookie použije jen první hodnotu.
+        $this->name = self::cookieName((string) $this->name, $this->sessionCookieParams['secure']);
         // integer od 0 do 100
         $this->sessionIdDurability = $sessionIdDurability>0 ? ($sessionIdDurability>100 ? 100 : (int) $sessionIdDurability) : 0;
         $this->manualStartStop = $manualStartStop;
@@ -141,13 +147,14 @@ class SessionStatusHandler implements SessionStatusHandlerInterface {
 
         session_name($this->name);
 
-        session_set_cookie_params(
-            $this->sessionCookieParams['lifetime'],
-            $this->sessionCookieParams['path'],
-            $this->sessionCookieParams['domain'],
-            $this->sessionCookieParams['secure'],
-            $this->sessionCookieParams['httponly']
-        );
+        session_set_cookie_params([
+            'lifetime' => $this->sessionCookieParams['lifetime'],
+            'path' => $this->sessionCookieParams['path'],
+            'domain' => $this->sessionCookieParams['domain'],
+            'secure' => $this->sessionCookieParams['secure'],
+            'httponly' => $this->sessionCookieParams['httponly'],
+            'samesite' => $this->sessionCookieParams['samesite'],
+        ]);
 
         if ($this->sessionSaveHandler) {
             if ($closeOnShutdown) {
@@ -324,15 +331,14 @@ class SessionStatusHandler implements SessionStatusHandlerInterface {
         }
 
         $_SESSION = [];
-        setcookie(
-            $this->name,
-            '',
-            time() - 42000,
-            $this->sessionCookieParams['path'],
-            $this->sessionCookieParams['domain'],
-            $this->sessionCookieParams['secure'],
-            $this->sessionCookieParams['httponly']
-        );
+        setcookie($this->name, '', [
+            'expires' => time() - 42000,
+            'path' => $this->sessionCookieParams['path'],
+            'domain' => $this->sessionCookieParams['domain'],
+            'secure' => $this->sessionCookieParams['secure'],
+            'httponly' => $this->sessionCookieParams['httponly'],
+            'samesite' => $this->sessionCookieParams['samesite'],
+        ]);
         if (isset($this->logger)) {
             $this->logger->debug("SessionStatusHandler: Forget, byla smazána data session a zničena session.");
         }
@@ -469,6 +475,28 @@ class SessionStatusHandler implements SessionStatusHandlerInterface {
     }
 
 ##########  PRIVATE #########################
+
+    /**
+     * HTTPS je jen skutečné zabezpečené spojení. Apache u nezabezpečeného vhostu někdy posílá HTTPS=off
+     * a isset($_SERVER['HTTPS']) je v tom případě true.
+     */
+    private static function requestIsHttps(): bool
+    {
+        $https = $_SERVER['HTTPS'] ?? '';
+        if ($https !== '' && $https !== 'off') {
+            return true;
+        }
+        return ($_SERVER['REQUEST_SCHEME'] ?? '') === 'https';
+    }
+
+    private static function cookieName(string $sessionName, bool $secure): string
+    {
+        $suffix = '_sec';
+        if ($secure && !str_ends_with($sessionName, $suffix)) {
+            return $sessionName . $suffix;
+        }
+        return $sessionName;
+    }
 
     private function parse($name) {
         return explode(self::FRAGMENT_SEPARATOR, $name);
