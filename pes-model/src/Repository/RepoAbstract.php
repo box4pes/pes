@@ -486,16 +486,8 @@ abstract class RepoAbstract {
 
 
         if ( !($this instanceof RepoReadonlyInterface)) {
-            /** @var \Pes\Model\Entity\PersistableEntityAbstract $entity */
-            foreach ($this->collection as $index => $entity) {
-                if (!$entity->isPersisted()) {
-                    throw new \LogicException("V collection je nepersistovaná entita.");
-                }
-//                $this->addNonpersistedAssociatedEntities($entity);
-            }
-//            foreach ($this->removed as $index => $entity) {
-//                $this->removePersistedAssociatedEntities($entity);
-//            }
+            $this->syncAssociationsBeforeFlush();
+            // remove over $this->removed is intentionally not re-run here — removeEntity already cascaded
             $this->flushChildRepos();
 //            if ( ! ($this->dataManager instanceof DaoEditKeyDbVerifiedInterface)) {   // DaoKeyDbVerifiedInterface musí ukládat (insert) vždy již při nastavování hodnoty primárního klíče
                 foreach ($this->new as $entity) {
@@ -539,6 +531,28 @@ abstract class RepoAbstract {
         // po provedení flush jsou data prázdná -> pokud ve stejném běhu skriptu volám repo->get() to zajistí, že dojde ke čtení databáze
         $this->data = [];
         $this->flushed = true;
+    }
+
+    /**
+     * Idempotentní sync asociací z parent grafu do child repo před flushChildRepos.
+     * Zachytí late mutace (např. setCredentials po get) bez double-enqueue locked dětí.
+     */
+    private function syncAssociationsBeforeFlush(): void {
+        foreach ($this->collection as $entity) {
+            if (!$entity->isPersisted()) {
+                throw new \LogicException("V collection je nepersistovaná entita.");
+            }
+            $this->syncAssociationsForEntity($entity);
+        }
+        foreach ($this->new as $entity) {
+            $this->syncAssociationsForEntity($entity);
+        }
+    }
+
+    private function syncAssociationsForEntity(PersistableEntityInterface $parentEntity): void {
+        foreach ($this->associations as $association) {
+            $association->syncForFlush($parentEntity);
+        }
     }
 
     private function flushChildRepos() {
