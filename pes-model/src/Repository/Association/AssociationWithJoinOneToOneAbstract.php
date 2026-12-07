@@ -46,6 +46,7 @@ abstract class AssociationWithJoinOneToOneAbstract extends AssociationOneToOneAb
     public function recreateChildEntity(PersistableEntityInterface $parentEntity, RowDataInterface $parentRowData): void {
         $childEntity = $this->childRepo->recreateEntityByParentData($parentRowData);
         $this->hydrateChild($parentEntity, $childEntity);
+        $this->rememberHydratedChild($parentEntity, $childEntity);
     }
 
 }

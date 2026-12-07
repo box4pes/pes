@@ -21,6 +21,13 @@ abstract class AssociationOneToManyAbstract extends AssociationAbstract implemen
     protected $childRepo;
 
     /**
+     * Last-seen children per parent object id (spl_object_id), set at hydrate and after sync.
+     *
+     * @var array<int, list<PersistableEntityInterface>>
+     */
+    private array $lastChildrenByParentOid = [];
+
+    /**
      *
      * @param RepoAssotiatedManyInterface $childRepo Repo pro získání, ukládání a mazání asociovaných entit.
      */
@@ -32,8 +39,8 @@ abstract class AssociationOneToManyAbstract extends AssociationAbstract implemen
      * Metoda získá pole potomkovských entit z potomkovského repository pomocí metody findByReference(). Hodnoty polí reference naplní z rodičovských dat.
      *
      *
-     * @param PersistableEntityInterface[] $parentEntities
-     * @param RowDataInterface[] $parentRowdataArray
+     * @param PersistableEntityInterface $parentEntity
+     * @param RowDataInterface $parentRowData
      * @return void
      */
     public function recreateChildEntities(PersistableEntityInterface $parentEntity, RowDataInterface $parentRowData): void {
@@ -44,11 +51,12 @@ abstract class AssociationOneToManyAbstract extends AssociationAbstract implemen
             throw new BadReturnedTypeException("Potomkovské entity získané z potomkovského repo {$rcls}->findByParentData() v asociaci OneToMany $acls není iterovatelná.");
         }
         $this->hydrateChild($parentEntity, $childEntities);
+        $this->rememberHydratedChildren($parentEntity, $childEntities);
     }
 
     /**
      *
-     * @param iterable $parentEntity PersistableEntityInterface
+     * @param PersistableEntityInterface $parentEntity
      * @return void
      */
     public function addEntities(PersistableEntityInterface $parentEntity): void {
@@ -64,8 +72,12 @@ abstract class AssociationOneToManyAbstract extends AssociationAbstract implemen
                 $cls = PersistableEntityInterface::class;
                 throw new BadTypeOfIterableParameterMember("Prvky předaného iterable parametru metody musí být typu $cls");
             }
+            if ($childEntity->isLocked() || $childEntity->isPersisted()) {
+                continue;
+            }
             $this->childRepo->addChild($childEntity);
         }
+        $this->rememberHydratedChildren($parentEntity, $childValue);
     }
 
     public function removeEntities(PersistableEntityInterface $parentEntity): void {
@@ -81,7 +93,62 @@ abstract class AssociationOneToManyAbstract extends AssociationAbstract implemen
                 $cls = PersistableEntityInterface::class;
                 throw new BadTypeOfIterableParameterMember("Prvky předaného iterable parametru metody musí být typu $cls");
             }
-            $this->removeChild($childEntity);
+            if ($childEntity->isLocked() || !$childEntity->isPersisted()) {
+                continue;
+            }
+            $this->childRepo->removeChild($childEntity);
         }
+    }
+
+    /**
+     * Zachytí late mutace kolekce dětí před flushChildRepo.
+     */
+    public function syncForFlush(PersistableEntityInterface $parentEntity): void {
+        $this->extractChild($parentEntity, $childValue);
+        if (!is_iterable($childValue)) {
+            $ecls = get_class($parentEntity);
+            $acls = get_called_class();
+            throw new BadReturnedTypeException("Hodnota získaná z rodičovské entity typu $ecls metodou {$acls}->extractChild() není iterovatelná.");
+        }
+
+        $current = [];
+        $currentOids = [];
+        foreach ($childValue as $childEntity) {
+            if (!$childEntity instanceof PersistableEntityInterface) {
+                $cls = PersistableEntityInterface::class;
+                throw new BadTypeOfIterableParameterMember("Prvky předaného iterable parametru metody musí být typu $cls");
+            }
+            $current[] = $childEntity;
+            $currentOids[spl_object_id($childEntity)] = true;
+            if (!$childEntity->isLocked() && !$childEntity->isPersisted()) {
+                $this->childRepo->addChild($childEntity);
+            }
+        }
+
+        $oid = spl_object_id($parentEntity);
+        $previousList = $this->lastChildrenByParentOid[$oid] ?? [];
+        foreach ($previousList as $previous) {
+            if (!isset($currentOids[spl_object_id($previous)])) {
+                if ($previous->isPersisted() && !$previous->isLocked()) {
+                    $this->childRepo->removeChild($previous);
+                }
+                // Phase B: discard locked non-persisted previous removed before first flush
+            }
+        }
+
+        $this->rememberHydratedChildren($parentEntity, $current);
+    }
+
+    /**
+     * @param iterable<PersistableEntityInterface> $childEntities
+     */
+    protected function rememberHydratedChildren(PersistableEntityInterface $parentEntity, iterable $childEntities): void {
+        $list = [];
+        foreach ($childEntities as $childEntity) {
+            if ($childEntity instanceof PersistableEntityInterface) {
+                $list[] = $childEntity;
+            }
+        }
+        $this->lastChildrenByParentOid[spl_object_id($parentEntity)] = $list;
     }
 }

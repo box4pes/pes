@@ -24,4 +24,11 @@ interface AssociationInterface {
     public function hydrateChild(PersistableEntityInterface $parentEntity, &$childValue): void;
     public function flushChildRepo(): void;
 
+    /**
+     * Synchronizuje stav asociace z rodičovské entity do potomkovského repository před flush.
+     * Idempotentní: přeskočí locked/persisted děti na add cestě; podle last-seen snapshotu
+     * zařadí remove nahrazených (orphan) persistovaných dětí.
+     */
+    public function syncForFlush(PersistableEntityInterface $parentEntity): void;
+
 }
