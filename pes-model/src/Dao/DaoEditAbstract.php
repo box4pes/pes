@@ -99,9 +99,12 @@ abstract class DaoEditAbstract extends DaoAbstract implements DaoEditInterface {
     protected function execInsertWithKeyVerification(RowDataInterface $rowData): bool {
         $tableName = $this->getTableName();
         $keyNames = $this->getPrimaryKeyAttributes();
+        // Join an already-open transaction; commit/rollback only if this method started it.
+        $ownsTransaction = false;
         try {
             if (!$this->dbHandler->inTransaction()) {
                 $this->dbHandler->beginTransaction();
+                $ownsTransaction = true;
             }
             $changed = $rowData->yieldChangedAsArrayObject();
             $found = $this->getWithinTransaction($tableName, $keyNames, $changed);
@@ -114,10 +117,15 @@ abstract class DaoEditAbstract extends DaoAbstract implements DaoEditInterface {
                 $key = implode(', ', $k);
                 throw new DaoKeyVerificationFailedException("Hodnota klíče type '$key' již v tabulce $tableName existuje.");
             }
-            /*** commit the transaction ***/
-            $success = $this->dbHandler->commit();
+            if ($ownsTransaction) {
+                $success = $this->dbHandler->commit();
+            } else {
+                $success = true;
+            }
         } catch(\Exception $e) {
-            $this->dbHandler->rollBack();
+            if ($ownsTransaction && $this->dbHandler->inTransaction()) {
+                $this->dbHandler->rollBack();
+            }
             throw $e;
         }
         return $success ?? false;
