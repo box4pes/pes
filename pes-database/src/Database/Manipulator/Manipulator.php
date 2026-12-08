@@ -67,13 +67,24 @@ class Manipulator {
             throw new LogicException("Zakázané nebezpečné chování - cílová tabulka kopírování '$targetTableName'již existuje. Nelze přepsat existující tabulku.");
         }
 
+        $ownsTransaction = false;
         try {
+            // DDL (CREATE) ends any active MySQL/MariaDB transaction via implicit commit.
             $this->handler->exec("CREATE TABLE $targetTableName LIKE $sourceTableName");
-            $this->handler->beginTransaction();
+            if (!$this->handler->inTransaction()) {
+                $this->handler->beginTransaction();
+                $ownsTransaction = true;
+            }
             $this->handler->exec("INSERT $targetTableName SELECT * FROM $sourceTableName");
-            $succ = $this->handler->commit();
+            if ($ownsTransaction) {
+                $succ = $this->handler->commit();
+            } else {
+                $succ = true;
+            }
         } catch(PDOException $e) {
-            $this->handler->rollBack();
+            if ($ownsTransaction && $this->handler->inTransaction()) {
+                $this->handler->rollBack();
+            }
             throw new ErrorRollbackException($e->getMessage(), 0, $e);
         }
         return $succ ? TRUE : FALSE;
@@ -99,14 +110,25 @@ class Manipulator {
         //To copy just structure and data use this one:
         //CREATE TABLE tbl_new AS SELECT * FROM tbl_old;
 
+        $ownsTransaction = false;
         try {
+            // DDL (DROP/CREATE) ends any active MySQL/MariaDB transaction via implicit commit.
             $this->handler->exec("DROP TABLE IF EXISTS $targetTableName");
             $this->handler->exec("CREATE TABLE $targetTableName LIKE $souceTableName");
-            $this->handler->beginTransaction();
+            if (!$this->handler->inTransaction()) {
+                $this->handler->beginTransaction();
+                $ownsTransaction = true;
+            }
             $this->handler->exec("INSERT $targetTableName SELECT * FROM $souceTableName");
-            $succ = $this->handler->commit();
+            if ($ownsTransaction) {
+                $succ = $this->handler->commit();
+            } else {
+                $succ = true;
+            }
         } catch(PDOException $e) {
-            $this->handler->rollBack();
+            if ($ownsTransaction && $this->handler->inTransaction()) {
+                $this->handler->rollBack();
+            }
             throw new ErrorRollbackException($e->getMessage(), 0, $e);
         }
         return $succ ? TRUE : FALSE;
