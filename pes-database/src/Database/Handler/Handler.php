@@ -201,21 +201,39 @@ class Handler implements HandlerInterface { //extends PDO {   // //
      * @param type $exception
      */
     public static function safeExceptionHandler(Throwable $exception) {
-        $str2 = '';
-        $i = 0;
-        foreach ($exception->getTrace() as $trace) {
-
-            // pro výpis argumentů používá metodu self::varPrint() - volá array_map na všechny argumenty s metodou self::varPrint() jako mapovací funkcí
-            @$str2 .= '#'.$i.' '.$trace['file'].', line '.$trace['line'].': '.$trace['class'].$trace['type'].$trace['function']
-                 .'('.\implode(',', array_map('self::varPrint', $trace['args'])).')'.\PHP_EOL;
-            $i++;
-            // pokud jsou parametry handleru injektovány z kontejneru, pak výpis proměnných nad úroveň #1 vypisuje obsah kontejneru - log je obrovský
-            if ($i>3) {
-                break;       #0 je PDO exception, #1 je Handler exception - to stačí
+        try {
+            $str2 = '';
+            $i = 0;
+            $traceFrames = $exception->getTrace();
+            if (!\is_array($traceFrames)) {
+                $traceFrames = [];
             }
-        }
+            foreach ($traceFrames as $trace) {
+                if (!\is_array($trace)) {
+                    continue;
+                }
+                // args may be missing/null (e.g. zend.exception_ignore_args=1) — never pass null to array_map
+                $args = $trace['args'] ?? [];
+                if (!\is_array($args)) {
+                    $args = [];
+                }
 
-        self::$safeExceptionHandlerLogger->critical('Chyba při instancování db handleru. '.$exception->getMessage().\PHP_EOL.\PHP_EOL.'Trace string:'.\PHP_EOL.$exception->getTraceAsString().\PHP_EOL.$str2);
+                // pro výpis argumentů používá metodu self::varPrint() - volá array_map na všechny argumenty s metodou self::varPrint() jako mapovací funkcí
+                @$str2 .= '#'.$i.' '.($trace['file'] ?? '').', line '.($trace['line'] ?? '').': '.($trace['class'] ?? '').($trace['type'] ?? '').($trace['function'] ?? '')
+                     .'('.\implode(',', array_map('self::varPrint', $args)).')'.\PHP_EOL;
+                $i++;
+                // pokud jsou parametry handleru injektovány z kontejneru, pak výpis proměnných nad úroveň #1 vypisuje obsah kontejneru - log je obrovský
+                if ($i>3) {
+                    break;       #0 je PDO exception, #1 je Handler exception - to stačí
+                }
+            }
+
+            if (self::$safeExceptionHandlerLogger) {
+                self::$safeExceptionHandlerLogger->critical('Chyba při instancování db handleru. '.$exception->getMessage().\PHP_EOL.\PHP_EOL.'Trace string:'.\PHP_EOL.$exception->getTraceAsString().\PHP_EOL.$str2);
+            }
+        } catch (Throwable $ignored) {
+            // Message formatting / logging must never crash the exception handler.
+        }
 
         // Output the exception details
         throw new \UnexpectedValueException(' Problém s připojením k databázi - chyba při instancování Handleru. Info v logu. Kontaktujte správce systému.', 0, $exception);//. $exception->getMessage()); //????? getMessage
@@ -261,6 +279,10 @@ class Handler implements HandlerInterface { //extends PDO {   // //
 
     private static function varPrint($param) {
         $pr = [];
+        if (!\is_iterable($param)) {
+            $pr[] = static::renderValueAsInfo($param);
+            return print_r($pr, TRUE);
+        }
         foreach ($param as $var) {
             $pr[] = static::renderValueAsInfo($var);
         }
