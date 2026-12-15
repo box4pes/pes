@@ -52,4 +52,40 @@ class FileLoggerTest extends TestCase {
         $loggerRew->debug('Interpolovaná zpráva z testu {method} v čase {čas}.',['method'=>__METHOD__, 'čas'=>time()]);
     }
 
+    public function testPanicLogWritesWhenHandleIsClosed(): void {
+        $panic = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pes-panic-' . uniqid('', true) . '.log';
+        FileLogger::setPanicLogFile($panic);
+        FileLogger::setBaseLogsDirectory(sys_get_temp_dir() . DIRECTORY_SEPARATOR);
+        $dir = 'pes-logger-panic-' . uniqid('', true);
+        $logger = FileLogger::getInstance($dir, 'app.log', FileLogger::APPEND_TO_LOG);
+
+        $handleProperty = new \ReflectionProperty(FileLogger::class, 'logFileHandle');
+        $handle = $handleProperty->getValue($logger);
+        fclose($handle);
+        $handleProperty->setValue($logger, false);
+
+        $logger->error('panic-probe');
+
+        $this->assertFileExists($panic);
+        $this->assertStringContainsString('panic-probe', (string) file_get_contents($panic));
+        @unlink($panic);
+        FileLogger::setPanicLogFile('');
+    }
+
+    public function testPanicLogDoesNotThrowWhenFileCannotBeWritten(): void {
+        FileLogger::setPanicLogFile(sys_get_temp_dir());
+        FileLogger::setBaseLogsDirectory(sys_get_temp_dir() . DIRECTORY_SEPARATOR);
+        $dir = 'pes-logger-panic-fail-' . uniqid('', true);
+        $logger = FileLogger::getInstance($dir, 'app.log', FileLogger::APPEND_TO_LOG);
+
+        $handleProperty = new \ReflectionProperty(FileLogger::class, 'logFileHandle');
+        $handle = $handleProperty->getValue($logger);
+        fclose($handle);
+        $handleProperty->setValue($logger, false);
+
+        $logger->error('panic-probe-unwritable');
+        FileLogger::setPanicLogFile('');
+        $this->assertTrue(true);
+    }
+
 }

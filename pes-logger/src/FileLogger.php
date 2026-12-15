@@ -25,6 +25,14 @@ class FileLogger extends AbstractLogger {
     private static $baseLogsDirectory = '';
 
     /**
+     * Absolutní cesta k souboru pro zápis, který nesmí držet otevřený handle.
+     * Prázdný řetězec znamená, že se zapisuje jen přes PHP error_log.
+     */
+    private static $panicLogFile = '';
+
+    private static $panicLogging = false;
+
+    /**
      * Summary of loggerFullLogFileName
      * @var string full path to log file
      */
@@ -81,6 +89,14 @@ class FileLogger extends AbstractLogger {
      */
     public static function setBaseLogsDirectory($baseLogsDirectory) {
         self::$baseLogsDirectory = Directory::normalizePath($baseLogsDirectory);
+    }
+
+    /**
+     * Cesta k souboru pro nouzový zápis. Logger si ji jen uloží a při panicLog
+     * soubor otevře a hned zavře. Když cesta není nastavená, panicLog jde do error_log.
+     */
+    public static function setPanicLogFile(string $panicLogFile): void {
+        self::$panicLogFile = $panicLogFile;
     }
 
     /**
@@ -163,10 +179,28 @@ class FileLogger extends AbstractLogger {
         return self::$instances[$fullLogFileName];
     }
 
-private static function panicLog($message) {
-    $urihandler = fopen('panic.log', 'a+');   // !! proběhne commit do gitu!
-    fwrite($urihandler, $message);
-}
+    /**
+     * Zápis, který nesmí spadnout a nesmí držet handle. Volá se, když logovací
+     * soubor ještě není otevřený, nebo už je handle zavřený.
+     */
+    private static function panicLog($message): void {
+        if (self::$panicLogging) {
+            return;
+        }
+        self::$panicLogging = true;
+        try {
+            $line = rtrim((string) $message) . PHP_EOL;
+            $written = false;
+            if (self::$panicLogFile !== '') {
+                $written = @file_put_contents(self::$panicLogFile, $line, FILE_APPEND | LOCK_EX);
+            }
+            if ($written === false) {
+                @error_log(rtrim($line));
+            }
+        } finally {
+            self::$panicLogging = false;
+        }
+    }
 
 private static function getExcLogMessage( \Throwable $e) {
     if (class_exists('\\Error') AND $e instanceof \Error) {
@@ -217,7 +251,7 @@ private static function getExcLogMessage( \Throwable $e) {
         if (is_resource($this->logFileHandle)) {
             fwrite($this->logFileHandle, $newString);
         } else {
-            self::panicLog("Není handler k souboru logu při pokusu o logování zprávy: $message");
+            self::panicLog("Není handler k souboru logu {$this->loggerFullLogFileName} při pokusu o logování zprávy: $newString");
         }
     }
 

@@ -65,6 +65,10 @@ if (defined('PES_BOOTSTRAP_LOGS_BASE_PATH')) {
     FileLogger::setBaseLogsDirectory(getcwd());
 }
 
+if (defined('PES_PANIC_LOG_FILE') && is_string(PES_PANIC_LOG_FILE) && PES_PANIC_LOG_FILE !== '') {
+    FileLogger::setPanicLogFile(PES_PANIC_LOG_FILE);
+}
+
 if (defined('PES_DEVELOPMENT')) {
     $bootstrapLogger = FileLogger::getInstance(PES_BOOTSTRAP_LOGS_PATH, 'Bootstrap.log', FileLogger::REWRITE_LOG);
     foreach ($bootstrapLoggerArray as $bootstrapLoggerItem) {
