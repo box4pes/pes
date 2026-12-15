@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-application",
-                "reference": "f7c84c9d2acea712992a7df1b47396db41bc68ab"
+                "reference": "584c232e40b7858c097d06fcc68cfd139c018914"
             },
             "require": {
                 "pes/pes-di": "^8.27",
@@ -67,17 +67,18 @@
             "dist": {
                 "type": "path",
                 "url": "pes-bootstrap",
-                "reference": "d6f8a4e86876a81edcbdfba06f83c529b0c8f321"
+                "reference": "d73c99dfc81f3b0c8f74c009cff3c9e2e5e1a5d2"
             },
             "require": {
-                "pes/pes-logger": "^8.27",
+                "pes/pes-logger": "^8.30",
                 "php": "<8.5.0"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-split": "8.27.x-dev",
-                    "dev-master": "8.27.x-dev"
+                    "dev-main": "8.30.x-dev",
+                    "dev-split": "8.30.x-dev",
+                    "dev-master": "8.30.x-dev"
                 }
             },
             "autoload": {
@@ -114,7 +115,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-core",
-                "reference": "17963f4505e943289703984fe28dcf2d2c1d451c"
+                "reference": "f917fc5e0b705d67934259401ef981654583fe53"
             },
             "require": {
                 "php": "<8.5.0"
@@ -160,7 +161,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-database",
-                "reference": "36d9a7837b64e2ebb693d8a6739cd7447ff4a03b"
+                "reference": "b632bcc6799378f0ee82e2307cd277622d62db46"
             },
             "require": {
                 "pes/pes-core": "^8.27",
@@ -210,7 +211,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-di",
-                "reference": "ff27020bd14a60a989c4c2a47217ecc3d9460f5a"
+                "reference": "87a5c4c9aabb3d21a633e7ade053afc180748520"
             },
             "require": {
                 "php": "<8.5.0",
@@ -259,7 +260,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-http",
-                "reference": "48f5a2b2d5be9b3330d408cd01543440167533c3"
+                "reference": "a56473d42d6239e40f7f71d3b203439d46f968d8"
             },
             "require": {
                 "pes/pes-core": "^8.27",
@@ -310,7 +311,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-logger",
-                "reference": "57ec846bbe51941847a8877a659f1b319b52bbbc"
+                "reference": "474a8d726768465c172bf5cbff9d4fe85987d732"
             },
             "require": {
                 "pes/pes-core": "^8.27",
@@ -320,8 +321,9 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-split": "8.27.x-dev",
-                    "dev-master": "8.27.x-dev"
+                    "dev-main": "8.30.x-dev",
+                    "dev-split": "8.30.x-dev",
+                    "dev-master": "8.30.x-dev"
                 }
             },
             "autoload": {
@@ -359,7 +361,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-mail",
-                "reference": "0e8d8ddc2817d62f312bc21a631adb4ef281d277"
+                "reference": "286e7197ecb90cd5f45caf1e3ff99b46d26cfbff"
             },
             "require": {
                 "php": "<8.5.0",
@@ -408,7 +410,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-model",
-                "reference": "d5f4c1ed7b04571ba63ef50b6b0f861c81d4d2b4"
+                "reference": "d7e1920e82de6ed2bce37ad6fe5584e8c148ba27"
             },
             "require": {
                 "pes/pes-database": "^8.27",
@@ -458,7 +460,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-router",
-                "reference": "df31d2306c8ade5e4f742fdc10630b765157e719"
+                "reference": "cd950e5ca9dabbdd11a33a5af80f4d01d1c64ed6"
             },
             "require": {
                 "pes/pes-core": "^8.27",
@@ -511,7 +513,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-session",
-                "reference": "a23af6061b79e8e803c9a21ad9039ca7c33c0c9d"
+                "reference": "7456c45bfaded776e291bc9bce00ba3882988f38"
             },
             "require": {
                 "pes/pes-core": "^8.27",
@@ -568,7 +570,7 @@
             "dist": {
                 "type": "path",
                 "url": "pes-view",
-                "reference": "4e5c4cbbbb3c0a49d940214b79ae193cb9dda08b"
+                "reference": "5c49c293337bafb37188f96579d9c62894d2f830"
             },
             "require": {
                 "pes/pes-core": "^8.27",
