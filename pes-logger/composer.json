@@ -30,8 +30,9 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-split": "8.27.x-dev",
-            "dev-master": "8.27.x-dev"
+            "dev-main": "8.30.x-dev",
+            "dev-split": "8.30.x-dev",
+            "dev-master": "8.30.x-dev"
         }
     }
 }

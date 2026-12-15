@@ -19,7 +19,7 @@
     },
     "require": {
         "php": "<8.5.0",
-        "pes/pes-logger": "^8.27"
+        "pes/pes-logger": "^8.30"
     },
     "autoload": {
         "psr-4": {
@@ -28,8 +28,9 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-split": "8.27.x-dev",
-            "dev-master": "8.27.x-dev"
+            "dev-main": "8.30.x-dev",
+            "dev-split": "8.30.x-dev",
+            "dev-master": "8.30.x-dev"
         }
     }
 }
