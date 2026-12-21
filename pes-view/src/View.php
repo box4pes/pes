@@ -30,6 +30,7 @@ use Pes\Core\Type\Exception\InvalidDataTypeException;
 use Pes\View\Exception\{
     BadRendererForTemplateException, InvalidTypeForSetDataException, OverrideContextDataException
 };
+use Pes\View\Renderer\Exception\TemplateRenderingException;
 
 use ArrayObject;
 
@@ -176,14 +177,48 @@ class View implements ViewInterface {
      */
     public function __toString() {
         try {
-            $str = $this->getString();
+            return $this->getString();
         } catch (\Throwable $e) {
-
+            [$reportFile, $reportLine] = $this->resolveExceptionReportLocation($e);
             trigger_error("Výjimka ".get_class($e)." při vykonávání metody __toString objektu ".get_class($this).". ".
-                    "Exception in: ".$e->getFile()." on line: ".$e->getLine().". ".$e->getMessage()."."
+                    "Exception in: ".$reportFile." on line: ".$reportLine.". ".$e->getMessage()."."
                      .PHP_EOL.str_replace('\n', PHP_EOL, $e->getTraceAsString()), E_USER_ERROR);
+            // Pokud error handler nepřeruší běh (např. v testu), __toString musí vrátit string.
+            return '';
         }
-        return $str;
+    }
+
+    /**
+     * Pro TemplateRenderingException (nebo catch site v PhpTemplateRenderer) preferuje lokus šablony
+     * před file/line wrapper výjimky.
+     *
+     * @return array{0:string,1:int|string}
+     */
+    private function resolveExceptionReportLocation(\Throwable $e): array {
+        if ($e instanceof TemplateRenderingException) {
+            $locusFile = $e->getLocusFile();
+            $locusLine = $e->getLocusLine();
+            if ($locusFile !== null && $locusFile !== '') {
+                return [$locusFile, $locusLine ?? 'neznámý'];
+            }
+            $previous = $e->getPrevious();
+            if ($previous !== null) {
+                return [$previous->getFile(), $previous->getLine()];
+            }
+        }
+
+        $file = $e->getFile();
+        $normalized = str_replace('\\', '/', $file);
+        if (
+            (str_ends_with($normalized, '/Renderer/PhpTemplateRenderer.php')
+                || basename($normalized) === 'PhpTemplateRenderer.php')
+            && $e->getPrevious() !== null
+        ) {
+            $previous = $e->getPrevious();
+            return [$previous->getFile(), $previous->getLine()];
+        }
+
+        return [$file, $e->getLine()];
     }
 
     /**

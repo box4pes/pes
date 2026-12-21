@@ -196,10 +196,28 @@ class PhpTemplateRenderer implements PhpTemplateRendererInterface {
         // Ošeření výjimek a chyb vzniklých při vykonávání template tak, abych nezahodil nějaký obsah, který byl zapsán do výstupního bufferu před vznikem chyby nebo výjimky
         // aktualizovaný příklad z http://php.net/manual/en/function.ob-get-level.php
         } catch (\Throwable $e) {
-            while (ob_get_level() > $this->originObLevel) {
+            // >= : vyčistit i buffer spuštěný v této úrovni (originObLevel = ob_get_level() po ob_start).
+            while (ob_get_level() >= $this->originObLevel) {
                 ob_end_clean();
             }
-            throw new TemplateRenderingException("Nastala výjimka při vykonávání PHP kódu template '$templateFileName'.", 0, $e);
+            // Vnořené insert()/repeat() už mají TemplateRenderingException — neobalovat znovu.
+            if ($e instanceof TemplateRenderingException) {
+                throw $e;
+            }
+            $locus = $this->resolveTemplateLocus($e, $templateFileName);
+            $locusFile = $locus['file'] ?? $templateFileName;
+            $locusLinePart = $locus['line'] !== null ? (string) $locus['line'] : 'neznámý';
+            $message = "Nastala výjimka při vykonávání PHP kódu template '{$templateFileName}'."
+                . PHP_EOL . "Příčina: " . get_class($e) . ": " . $e->getMessage()
+                . PHP_EOL . "v {$locusFile}:{$locusLinePart}";
+            throw new TemplateRenderingException(
+                $message,
+                0,
+                $e,
+                $templateFileName,
+                $locus['file'],
+                $locus['line']
+            );
         }
         $ob = ob_get_clean();
 
@@ -221,6 +239,57 @@ class PhpTemplateRenderer implements PhpTemplateRendererInterface {
 //        $u2 = array_keys($u1);
 //        $u3 = array_diff($u2, $templateVars);
         return array_diff(array_keys(array_slice($definedVarsArray, $numberOfVarsBefore)), $templateVars);
+    }
+
+    /**
+     * Najde soubor a řádek lokusu chyby vůči aktuální šabloně (ne catch site v rendereru).
+     *
+     * @return array{file:?string,line:?int}
+     */
+    private function resolveTemplateLocus(\Throwable $e, string $templateFileName): array {
+        $candidates = [];
+        $candidates[] = ['file' => $e->getFile() ?: null, 'line' => $e->getLine() ?: null];
+        foreach ($e->getTrace() as $frame) {
+            if (!empty($frame['file'])) {
+                $candidates[] = [
+                    'file' => $frame['file'],
+                    'line' => isset($frame['line']) ? (int) $frame['line'] : null,
+                ];
+            }
+        }
+
+        foreach ($candidates as $candidate) {
+            if ($candidate['file'] !== null && $this->pathsReferToSameFile($candidate['file'], $templateFileName)) {
+                return $candidate;
+            }
+        }
+
+        if ($e->getFile() && !$this->isPhpTemplateRendererFile($e->getFile())) {
+            return ['file' => $e->getFile(), 'line' => $e->getLine() ?: null];
+        }
+
+        foreach ($candidates as $candidate) {
+            if ($candidate['file'] !== null && !$this->isPhpTemplateRendererFile($candidate['file'])) {
+                return $candidate;
+            }
+        }
+
+        return ['file' => $templateFileName, 'line' => null];
+    }
+
+    private function normalizePath(string $path): string {
+        $real = realpath($path);
+        return $real !== false ? $real : $path;
+    }
+
+    private function pathsReferToSameFile(string $a, string $b): bool {
+        return $this->normalizePath($a) === $this->normalizePath($b);
+    }
+
+    private function isPhpTemplateRendererFile(string $file): bool {
+        $normalized = str_replace('\\', '/', $file);
+        return str_ends_with($normalized, '/Renderer/PhpTemplateRenderer.php')
+            || basename($normalized) === 'PhpTemplateRenderer.php';
     }
 
 ###### template methods ####################
