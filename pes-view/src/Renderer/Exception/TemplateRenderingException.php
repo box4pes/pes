@@ -9,10 +9,42 @@
 namespace Pes\View\Renderer\Exception;
 
 /**
- * Description of TemplateRenderingException
+ * Výjimka při vykonávání PHP kódu šablony. Nese cestu šablony a lokus (soubor:řádek)
+ * odvozený z původní Throwable; původní výjimka zůstává v getPrevious().
  *
  * @author pes2704
  */
 class TemplateRenderingException extends \RuntimeException implements RendererExceptionInterface {
-    //put your code here
+
+    private string $templatePath;
+
+    private ?string $locusFile;
+
+    private ?int $locusLine;
+
+    public function __construct(
+        string $message = '',
+        int $code = 0,
+        ?\Throwable $previous = null,
+        string $templatePath = '',
+        ?string $locusFile = null,
+        ?int $locusLine = null
+    ) {
+        parent::__construct($message, $code, $previous);
+        $this->templatePath = $templatePath;
+        $this->locusFile = $locusFile;
+        $this->locusLine = $locusLine;
+    }
+
+    public function getTemplatePath(): string {
+        return $this->templatePath;
+    }
+
+    public function getLocusFile(): ?string {
+        return $this->locusFile;
+    }
+
+    public function getLocusLine(): ?int {
+        return $this->locusLine;
+    }
 }
