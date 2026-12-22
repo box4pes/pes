@@ -150,6 +150,7 @@
         "test:logger": "phpunit --testsuite pes-logger",
         "test:router": "phpunit --testsuite pes-router",
         "test:view": "phpunit --testsuite pes-view",
+        "test:http": "phpunit --testsuite pes-http",
         "test:model": "phpunit --testsuite pes-model",
         "test:root": "phpunit --testsuite pes-root"
     },
@@ -161,6 +162,7 @@
         "test:logger": "Spustí jen testy pro pes-logger",
         "test:router": "Spustí jen testy pro pes-router",
         "test:view": "Spustí jen testy pro pes-view",
+        "test:http": "Spustí jen testy pro pes-http",
         "test:model": "Spustí jen testy pro pes-model (RowData apod.)",
         "test:root": "Spustí testy z kořenového balíčku (Autoloader apod.)"
     },

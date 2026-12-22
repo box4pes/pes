@@ -35,6 +35,9 @@
         <testsuite name="pes-view">
             <directory suffix="Test.php">tests/pes-view</directory>
         </testsuite>
+        <testsuite name="pes-http">
+            <directory suffix="Test.php">tests/pes-http</directory>
+        </testsuite>
         <testsuite name="pes-model">
             <directory suffix="Test.php">tests/pes-model</directory>
         </testsuite>

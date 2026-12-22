@@ -58,17 +58,11 @@ class BodyParser implements BodyParserInterface {
         });
 
         $this->registerMediaParser('application/xml', function ($input) {
-            $backup = libxml_disable_entity_loader(true);
-            $result = simplexml_load_string($input);// return SimpleXMLElement|false
-            libxml_disable_entity_loader($backup);
-            return $result ? $result : null;  
+            return $this->parseXmlBody($input);
         });
 
         $this->registerMediaParser('text/xml', function ($input) {
-            $backup = libxml_disable_entity_loader(true);
-            $result = simplexml_load_string($input);  // return SimpleXMLElement|false
-            libxml_disable_entity_loader($backup);
-            return $result ? $result : null;  
+            return $this->parseXmlBody($input);
         });
         
         $this->registerMediaParser('text/plain', function ($input) {
@@ -128,6 +122,24 @@ class BodyParser implements BodyParserInterface {
             }
         }
         return null;
+    }
+
+    /**
+     * Parsuje XML body. Externí entity se na PHP 8+ nenačítají z výroby;
+     * LIBXML_NONET zakáže síť při parsování. LIBXML_NOENT se záměrně nepoužívá.
+     *
+     * @param string $input
+     * @return \SimpleXMLElement|null
+     */
+    private function parseXmlBody($input) {
+        $previous = libxml_use_internal_errors(true);
+        try {
+            $result = simplexml_load_string($input, \SimpleXMLElement::class, LIBXML_NONET);
+            return $result ? $result : null;
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
     }
 
     /**
