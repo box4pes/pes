@@ -161,6 +161,7 @@ class Mail implements MailInterface {
             $from = $actualAssembly->getParty()->getFromArray();
             $this->phpMailer->setFrom($from[0], $from[1]);
             $this->phpMailer->clearAllRecipients();   // vymaže všechny To, Cc, Bcc
+            $this->phpMailer->clearReplyTos();        // clearAllRecipients() Reply-To nemaže
             foreach ($actualAssembly->getParty()->getToArray() as $to) {
                 $this->phpMailer->addAddress($to[0], $to[1]);     //Add a recipient            //Name is optional
             };
@@ -169,6 +170,9 @@ class Mail implements MailInterface {
             };
             foreach ($actualAssembly->getParty()->getBccArray() as $bcc) {
                 $this->phpMailer->addBCC($bcc[0], $bcc[1]);     //Add a bcc            //Name is optional
+            };
+            foreach ($actualAssembly->getParty()->getReplyToArray() as $replyTo) {
+                $this->phpMailer->addReplyTo($replyTo[0], $replyTo[1]);
             };            
             //Attachments
             foreach ($actualAssembly->getContent()->getAttachments() as $attachment) {
