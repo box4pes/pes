@@ -151,6 +151,7 @@
         "test:router": "phpunit --testsuite pes-router",
         "test:view": "phpunit --testsuite pes-view",
         "test:http": "phpunit --testsuite pes-http",
+        "test:mail": "phpunit --testsuite pes-mail",
         "test:model": "phpunit --testsuite pes-model",
         "test:root": "phpunit --testsuite pes-root"
     },
@@ -163,6 +164,7 @@
         "test:router": "Spustí jen testy pro pes-router",
         "test:view": "Spustí jen testy pro pes-view",
         "test:http": "Spustí jen testy pro pes-http",
+        "test:mail": "Spustí jen testy pro pes-mail",
         "test:model": "Spustí jen testy pro pes-model (RowData apod.)",
         "test:root": "Spustí testy z kořenového balíčku (Autoloader apod.)"
     },
